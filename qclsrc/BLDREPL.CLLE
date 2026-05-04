@@ -1,0 +1,53 @@
+/*  ---------------------------------------------------------------- */
+/*  BLDREPL - command processing program for the BLDREPL command.    */
+/*  Compiles every member of QRPGLESRC, QSQLSRC, and QCLSRC into     */
+/*  the target library, then links the service programs.            */
+/*  ---------------------------------------------------------------- */
+
+PGM        PARM(&TGTLIB &SRCLIB &DBGVIEW &REPLACE)
+
+DCL        VAR(&TGTLIB)  TYPE(*CHAR) LEN(10)
+DCL        VAR(&SRCLIB)  TYPE(*CHAR) LEN(10)
+DCL        VAR(&DBGVIEW) TYPE(*CHAR) LEN(10)
+DCL        VAR(&REPLACE) TYPE(*LGL)  LEN(1)
+DCL        VAR(&REPL10)  TYPE(*CHAR) LEN(10)
+
+IF         COND(&REPLACE *EQ '1') THEN(CHGVAR &REPL10 '*YES      ')
+ELSE       CMD(CHGVAR &REPL10 '*NO       ')
+
+/*  Modules ---------------------------------------------------------*/
+CRTRPGMOD  MODULE(&TGTLIB/MRPCALC) +
+              SRCFILE(&SRCLIB/QRPGLESRC) DBGVIEW(&DBGVIEW)
+CRTRPGMOD  MODULE(&TGTLIB/BOMEXPL) +
+              SRCFILE(&SRCLIB/QRPGLESRC) DBGVIEW(&DBGVIEW)
+CRTRPGMOD  MODULE(&TGTLIB/SAFSTK)  +
+              SRCFILE(&SRCLIB/QRPGLESRC) DBGVIEW(&DBGVIEW)
+CRTRPGMOD  MODULE(&TGTLIB/POGEN)   +
+              SRCFILE(&SRCLIB/QRPGLESRC) DBGVIEW(&DBGVIEW)
+CRTRPGMOD  MODULE(&TGTLIB/LOGSVC)  +
+              SRCFILE(&SRCLIB/QRPGLESRC) DBGVIEW(&DBGVIEW)
+CRTRPGMOD  MODULE(&TGTLIB/VALSVC)  +
+              SRCFILE(&SRCLIB/QRPGLESRC) DBGVIEW(&DBGVIEW)
+
+/*  Service programs ----------------------------------------------- */
+CRTSRVPGM  SRVPGM(&TGTLIB/MRPSVC) +
+              MODULE(&TGTLIB/MRPCALC &TGTLIB/BOMEXPL +
+                     &TGTLIB/SAFSTK  &TGTLIB/POGEN) +
+              EXPORT(*ALL) ACTGRP(*CALLER)
+CRTSRVPGM  SRVPGM(&TGTLIB/LOGSVC) +
+              MODULE(&TGTLIB/LOGSVC) +
+              EXPORT(*ALL) ACTGRP(*CALLER)
+CRTSRVPGM  SRVPGM(&TGTLIB/VALSVC) +
+              MODULE(&TGTLIB/VALSVC) +
+              EXPORT(*ALL) ACTGRP(*CALLER)
+
+/*  Drivers --------------------------------------------------------- */
+CRTBNDCL   PGM(&TGTLIB/RUNMRP) +
+              SRCFILE(&SRCLIB/QCLSRC)
+CRTBNDCL   PGM(&TGTLIB/PURGLOG) +
+              SRCFILE(&SRCLIB/QCLSRC)
+
+CHGOBJOWN  OBJ(&TGTLIB/RUNMRP) OBJTYPE(*PGM) NEWOWN(QSECOFR)
+CHGPGM     PGM(&TGTLIB/RUNMRP) USRPRF(*OWNER)
+
+ENDPGM

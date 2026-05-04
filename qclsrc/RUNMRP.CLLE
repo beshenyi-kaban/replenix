@@ -1,0 +1,71 @@
+/*  ---------------------------------------------------------------- */
+/*  RUNMRP - Nightly MRP driver                                        */
+/*  ---------------------------------------------------------------- */
+/*  Submitted from MRPSCH every weeknight at 02:30. Runs:              */
+/*                                                                    */
+/*    1. RECOMPUTEALL    refresh safety stock & ROP                   */
+/*    2. CLRPFM WRKDMD   wipe dependent-demand work file              */
+/*    3. EXPLODE         walk every level-0 parent                    */
+/*    4. NETALL          loop over items in low-level-code order      */
+/*    5. POGEN           materialise approved suggestions             */
+/*                                                                    */
+/*  Commit-control is started for the netting and POGEN steps so a    */
+/*  hard error rolls the run back to a consistent state.              */
+/*  ---------------------------------------------------------------- */
+
+PGM        PARM(&PLANT &ANCHOR)
+
+DCL        VAR(&PLANT)  TYPE(*CHAR) LEN(8)
+DCL        VAR(&ANCHOR) TYPE(*CHAR) LEN(8)
+DCL        VAR(&RUNID)  TYPE(*CHAR) LEN(14)
+DCL        VAR(&MSG)    TYPE(*CHAR) LEN(80)
+DCL        VAR(&TS)     TYPE(*CHAR) LEN(14)
+
+CHGJOB     LOG(4 00 *SECLVL) LOGCLPGM(*YES)
+
+/*  Build a run-id from timestamp.                                   */
+RTVSYSVAL  SYSVAL(QDATETIME) RTNVAR(&TS)
+CHGVAR     VAR(&RUNID) VALUE(&TS)
+
+/*  Validate parameters.                                             */
+CALL       PGM(VALSVC) PARM(&PLANT)
+MONMSG     MSGID(CPF0000) EXEC(GOTO ERR)
+
+STRCMTCTL  LCKLVL(*CS) NFYOBJ(*NONE)
+
+/*  Step 1: recompute SS / ROP.                                      */
+CALL       PGM(SAFSTK) PARM(&PLANT)
+MONMSG     MSGID(CPF0000) EXEC(GOTO ERR)
+
+/*  Step 2: clear scratch tables.                                    */
+CLRPFM     FILE(REPLENIX/WRKDMD)
+MONMSG     MSGID(CPF3142)
+
+/*  Step 3: explode BOMs for every parent that has demand in        */
+/*  the planning horizon.                                            */
+CALL       PGM(EXPLDRV) PARM(&PLANT &ANCHOR &RUNID)
+MONMSG     MSGID(CPF0000) EXEC(GOTO ERR)
+
+/*  Step 4: net every item in low-level-code order.                  */
+CALL       PGM(NETDRV)  PARM(&PLANT &ANCHOR &RUNID)
+MONMSG     MSGID(CPF0000) EXEC(GOTO ERR)
+
+COMMIT
+
+/*  Step 5: materialise approved suggestions from the previous run. */
+/*  This is intentionally outside the same commit boundary because  */
+/*  POGEN reads from a different commit definition.                 */
+CALL       PGM(POGEN)   PARM(&RUNID '*JOBUSR  ')
+MONMSG     MSGID(CPF0000) EXEC(GOTO ERR)
+
+ENDCMTCTL
+
+SNDPGMMSG  MSG('MRP run' *BCAT &RUNID *BCAT 'completed') +
+              TOMSGQ(QSYSOPR)
+RETURN
+
+ERR:
+ROLLBACK
+SNDPGMMSG  MSG('MRP run' *BCAT &RUNID *BCAT 'failed') +
+              TOMSGQ(QSYSOPR) MSGTYPE(*ESCAPE)
+ENDPGM

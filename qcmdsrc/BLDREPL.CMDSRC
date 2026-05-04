@@ -1,0 +1,20 @@
+/*  BLDREPL  -  Build the REPLENIX library from source.            */
+/*                                                                 */
+/*  Usage:                                                          */
+/*     BLDREPL  TGTLIB(REPLENIX)  SRCLIB(REPLENIX)                  */
+
+CMD        PROMPT('Build REPLENIX')
+
+PARM       KWD(TGTLIB) TYPE(*NAME) LEN(10) DFT(REPLENIX) +
+              PROMPT('Target library')
+
+PARM       KWD(SRCLIB) TYPE(*NAME) LEN(10) DFT(REPLENIX) +
+              PROMPT('Source library')
+
+PARM       KWD(DBGVIEW) TYPE(*CHAR) LEN(10) +
+              DFT(*SOURCE) RSTD(*YES) +
+              VALUES(*NONE *STMT *SOURCE *LIST *ALL) +
+              PROMPT('Debug view')
+
+PARM       KWD(REPLACE) TYPE(*LGL) DFT(*YES) +
+              PROMPT('Replace existing objects')

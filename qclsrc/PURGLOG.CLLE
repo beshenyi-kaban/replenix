@@ -1,0 +1,20 @@
+/*  PURGLOG - Trim MRPLOG and SUGORD to retain only the last N days.*/
+
+PGM        PARM(&DAYS)
+DCL        VAR(&DAYS) TYPE(*CHAR) LEN(4)
+
+RUNSQL     SQL('delete from REPLENIX/MRPLOG +
+               where evtts < current timestamp - ' *CAT &DAYS *CAT +
+               ' days') COMMIT(*NONE)
+
+RUNSQL     SQL('delete from REPLENIX/SUGORD +
+               where runid in (select runid from REPLENIX/MRPRUN +
+                                where strtts < current timestamp - ' +
+                                *CAT &DAYS *CAT ' days)') +
+              COMMIT(*NONE)
+
+RUNSQL     SQL('delete from REPLENIX/MRPRUN +
+               where strtts < current timestamp - ' *CAT &DAYS *CAT +
+               ' days') COMMIT(*NONE)
+
+ENDPGM
